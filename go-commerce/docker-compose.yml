@@ -1,0 +1,43 @@
+version: '3.8'
+
+services:
+  go-commerce:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      - PORT=3000
+      - HOST=0.0.0.0
+      - DATABASE_URL=./database/store.db
+      - JWT_SECRET=your-super-secret-jwt-key-change-this-in-production
+      - SESSION_SECRET=your-super-secret-session-key-change-this-in-production
+      - CSRF_SECRET=your-super-secret-csrf-key-change-this-in-production
+      - RATE_LIMIT=100
+      - RATE_WINDOW=1m
+      - LOG_LEVEL=info
+      - LOG_FORMAT=json
+    volumes:
+      - ./database:/root/database
+      - ./web:/root/web
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # Optional: Add a reverse proxy
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./ssl:/etc/nginx/ssl:ro
+    depends_on:
+      - go-commerce
+    restart: unless-stopped
+    profiles:
+      - production
